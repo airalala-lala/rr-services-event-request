@@ -8,6 +8,13 @@ import streamlit as st
 from supabase import create_client
 from event_excel import excel_bytes
 
+# Optional: approved-code picker for blanket POs. If anything here fails, the form works as before.
+try:
+    import po_planner_core as core
+    PO_DATA = core.load_data()
+except Exception:
+    core, PO_DATA = None, {}
+
 st.set_page_config(page_title="RR Services | Event Request", page_icon="🍽️", layout="centered")
 st.title("RR SERVICES")
 st.subheader("Event Request Form")
@@ -22,6 +29,14 @@ def client(url, key):
     return create_client(url, key)
 
 db = client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_ANON_KEY"])
+
+def po_picks_by_code(picks):
+    """Add up quantities per code across all sessions and menu lines."""
+    out = {}
+    for code, qty in picks:
+        out[code] = out.get(code, 0) + qty
+    return list(out.items())
+
 
 if "submitted_request" not in st.session_state:
     st.session_state.submitted_request = None
@@ -51,12 +66,57 @@ with st.container():   # was st.form: a form does not refresh until Submit is pr
     phone = st.text_input("Contact Number", max_chars=80)
     dept = st.text_input("Dept / Cost Centre", max_chars=200)
     title = st.text_input("Event Title *", max_chars=200)
-    po_hint = st.text_input("PO Number / Blanket PO (if known)", help="Optional. RR Services will verify the PO.")
+    # A personal link like  <app link>/?po=80112835  pre-fills the PO, so the customer need not remember it.
+    try:
+        po_from_link = str(st.query_params.get("po", "")).strip()[:20]
+    except Exception:
+        po_from_link = ""
+    po_hint = st.text_input("PO Number / Blanket PO (if known)", value=po_from_link,
+                            help="Optional. RR Services will verify the PO.")
+
+    po_codes = None   # approved codes of the PO the customer typed, when we have it on file
+    po_known = None
+    if core is not None and po_hint.strip():
+        try:
+            po_known = PO_DATA.get(core.clean_po(po_hint))
+            if po_known:
+                po_codes = core.summarise(po_known)
+                tot = core.totals(po_known)
+        except Exception:
+            po_codes, po_known = None, None
+    if po_known and po_codes:
+        st.success(f"PO {core.clean_po(po_hint)} found. You can pick approved codes for each menu item below.")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Approved", f"RM {tot['approved']:,.0f}")
+        m2.metric("Used", f"RM {tot['used']:,.0f}")
+        m3.metric("Balance", f"RM {tot['left']:,.0f}")
+        st.caption(f"Based on accounting records as of {po_known.get('as_of', '')}. Orders not yet invoiced may not be included.")
+        with st.expander("See balance by code"):
+            st.dataframe([{
+                "Code": c["code"],
+                "Covers": "; ".join(c["dishes"]) if c["dishes"] else core.label_of(c["code"]),
+                "Price (RM)": c["price"],
+                "Left": int(c["left"]) if c["approved"] else "-",
+                "Status": c["status"],
+            } for c in po_codes.values()], use_container_width=True, hide_index=True)
+        with st.expander("Need menu ideas?"):
+            ideas_pax = st.number_input("Number of people", min_value=1, max_value=2000, value=20, step=1, key="ideas_pax")
+            ideas_budget_on = st.checkbox("I have a budget per person", key="ideas_budget_on")
+            ideas_budget = st.number_input("Budget per person (RM)", min_value=1.0, max_value=200.0, value=25.0, step=0.5, key="ideas_budget") if ideas_budget_on else None
+            ideas = core.suggest(po_codes, int(ideas_pax), ideas_budget)
+            if not ideas:
+                st.info("Nothing on the PO can cover this many people right now. Try fewer people or a higher budget.")
+            for i, idea in enumerate(ideas, 1):
+                parts = " + ".join(f"{p['code']} ({p['dishes'][0] if p['dishes'] else core.label_of(p['code'])})" for p in idea["parts"])
+                st.markdown(f"**Option {i}:** {parts}  \nRM {idea['per_pax']:.2f} per person, RM {idea['total']:,.2f} for {int(ideas_pax)}")
+    elif po_hint.strip() and core is not None and PO_DATA:
+        st.caption("We do not have this PO on file yet. You can still describe your menu below and RR Services will verify the PO.")
 
     st.markdown("### Part 2 — Delivery Sessions")
     count = st.number_input("Number of delivery sessions", min_value=1, max_value=12, value=1, step=1)
     sessions = []
     serving_summaries = []
+    po_picks = []   # (code, qty) of every menu item that uses a PO code
 
     for s in range(int(count)):
         with st.expander(f"Session {s + 1}", expanded=(s == 0)):
@@ -80,10 +140,33 @@ with st.container():   # was st.form: a form does not refresh until Submit is pr
             items = []
             for j in range(int(n)):
                 st.markdown(f"**Menu item {j + 1}**")
-                desc = st.text_input("Description / Menu *", key=f"desc{s}_{j}", max_chars=500)
-                a, b = st.columns(2)
-                qty = a.number_input("Quantity / Pax *", min_value=1.0, value=10.0, step=1.0, key=f"qty{s}_{j}")
-                price = b.number_input("Requested Unit Price (RM) *", min_value=0.0, value=0.0, step=0.5, format="%.2f", key=f"price{s}_{j}")
+                NONE_OPT = "Not from my PO (type my own)"
+                pick = NONE_OPT
+                if po_codes:
+                    avail = [c for c in po_codes.values() if c["approved"] > 0 and c["left"] > 0]
+                    labels = {c["code"]: f"{c['code']} · RM{c['price']:g} · " + (c["dishes"][0] if c["dishes"] else core.label_of(c["code"]))
+                                         + (" …" if len(c["dishes"]) > 1 else "") + f" · {int(c['left'])} left" for c in avail}
+                    pick = st.selectbox("Approved code from your PO", [NONE_OPT] + [c["code"] for c in avail],
+                                        format_func=lambda k, l=labels: NONE_OPT if k == NONE_OPT else l[k], key=f"pocode{s}_{j}")
+                if pick != NONE_OPT:
+                    chosen = po_codes[pick]
+                    OTHER = "Other (describe below)"
+                    dish = st.selectbox("Dish", chosen["dishes"] + [OTHER], key=f"podish{s}_{j}") if chosen["dishes"] else OTHER
+                    if dish == OTHER:
+                        extra = st.text_input("Description / Menu *", key=f"desc{s}_{j}", max_chars=480)
+                        desc = (extra.strip() + f" [{pick}]") if extra.strip() else ""
+                    else:
+                        desc = f"{dish} [{pick}]"
+                    a, b = st.columns(2)
+                    qty = a.number_input("Quantity / Pax *", min_value=1.0, value=10.0, step=1.0, key=f"qty{s}_{j}")
+                    price = float(chosen["price"])
+                    b.markdown(f"**PO unit price:** RM {price:.2f}")
+                    po_picks.append((pick, float(qty)))
+                else:
+                    desc = st.text_input("Description / Menu *", key=f"desc{s}_{j}", max_chars=500)
+                    a, b = st.columns(2)
+                    qty = a.number_input("Quantity / Pax *", min_value=1.0, value=10.0, step=1.0, key=f"qty{s}_{j}")
+                    price = b.number_input("Requested Unit Price (RM) *", min_value=0.0, value=0.0, step=0.5, format="%.2f", key=f"price{s}_{j}")
                 remarks = st.text_input("Menu Item Remarks", placeholder="e.g. No chili, less sugar", key=f"remarks{s}_{j}")
                 items.append({
                     "menu_description": desc.strip(),
@@ -98,6 +181,14 @@ with st.container():   # was st.form: a form does not refresh until Submit is pr
                 "venue": venue.strip(),
                 "items": items,
             })
+
+    if po_codes and po_picks:
+        rows, summ = core.check_order(po_codes, po_picks_by_code(po_picks))
+        if summ["over"]:
+            st.error("Over the PO balance for: " + ", ".join(summ["over"]) +
+                     ". Please reduce the quantity or choose another code. You can still submit; RR Services will check with your buyer.")
+        else:
+            st.success("Your PO items fit within the PO balance.")
 
     st.markdown("### Part 3 — Additional Instructions")
     notes = st.text_area("Additional Instructions", placeholder="e.g. Include cutlery, separate sauces, buffet setup required")
