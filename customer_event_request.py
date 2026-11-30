@@ -128,12 +128,12 @@ with st.container():   # was st.form: a form does not refresh until Submit is pr
 
             serving_type = st.radio(
                 "Serving Type *",
-                options=["Pack", "Buffet"],
+                options=["Pack", "Buffet", "Individual Plating"],
                 horizontal=True,
                 key=f"serving{s}",
-                help="Pack = individually packed meals. Buffet = food served for sharing.",
+                help="Pack = individually packed meals. Buffet = food served for sharing. Individual Plating = each guest's meal plated and served.",
             )
-            st.caption("Pack: individually packed meals · Buffet: food served for sharing")
+            st.caption("Pack: individually packed meals · Buffet: food served for sharing · Individual Plating: each guest's meal plated and served")
             serving_summaries.append(f"Session {s + 1} ({label}): Serving Type - {serving_type}")
 
             n = st.number_input("Number of menu lines", min_value=1, max_value=30, value=1, step=1, key=f"count{s}")
