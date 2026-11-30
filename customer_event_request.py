@@ -76,7 +76,7 @@ with st.container():   # was st.form: a form does not refresh until Submit is pr
 
     po_codes = None   # approved codes of the PO the customer typed, when we have it on file
     po_known = None
-    if core is not None and po_hint.strip():
+    if core is not None and po_hint.strip() and PO_DATA:
         try:
             po_known = PO_DATA.get(core.clean_po(po_hint))
             if po_known:
