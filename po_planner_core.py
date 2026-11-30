@@ -11,6 +11,7 @@ PREFIX = OrderedDict([
     ("SWM", ("Main", "Western (special)")), ("WM", ("Main", "Western")),
     ("LMS", ("Main", "Local (special)")), ("LM", ("Main", "Local")),
     ("NA", ("Main", "Nasi Arab")), ("ID", ("Main", "Indian")),
+    ("BFT", ("Main", "Breakfast")), ("BEF", ("Drink", "Drinks")),
     ("FD", ("Main", "Fried rice / noodles")), ("CS", ("Main", "Chicken rice")),
     ("NOD", ("Main", "Noodles")), ("V", ("Main", "Vegetarian")),
     ("FR", ("Fruit", "Fruits")), ("BEV", ("Drink", "Drinks")),
@@ -44,9 +45,10 @@ def load_data(path=None):
 
 
 def dishes_for(code):
+    base = re.sub(r"\s*\(.*\)\s*$", "", str(code)).strip()   # 'DESS-1.5 (1 type)' -> 'DESS-1.5'
     seen, out = set(), []
     for name, c, _ in CATALOGUE_CODES:
-        if c == code and name not in seen:
+        if c == base and name not in seen:
             seen.add(name)
             out.append(name)
     return out
@@ -59,6 +61,8 @@ def summarise(po):
         c = codes.setdefault(ln["code"], {"code": ln["code"], "price": ln["price"], "approved": 0.0, "left": 0.0,
                                          "lines": [], "to_confirm": False})
         c["lines"].append(ln["line"])
+        if ln.get("dishes"):
+            c["dishes_override"] = list(ln["dishes"])
         if ln.get("unverified"):
             c["to_confirm"] = True      # shown, but not counted as orderable
             c["approved_unconfirmed"] = c.get("approved_unconfirmed", 0.0) + ln["qty"]
@@ -69,7 +73,7 @@ def summarise(po):
         c["used"] = c["approved"] - c["left"]
         c["left_rm"] = round(c["left"] * c["price"], 2)
         c["group"] = group_of(c["code"])
-        c["dishes"] = dishes_for(c["code"])
+        c["dishes"] = c.get("dishes_override") or dishes_for(c["code"])
         if c["approved"] == 0 and c["to_confirm"]:
             c["status"] = "To be confirmed"
         elif c["left"] <= 0:
@@ -136,3 +140,11 @@ def suggest(codes, pax, budget=None, limit=6):
             out.append({"parts": best[1], "per_pax": round(best[2], 2), "total": round(best[2] * pax, 2)})
     out.sort(key=lambda x: (-x["per_pax"] if budget is not None else x["per_pax"]))
     return out[:limit]
+
+
+def access_ok(po_no, given, secret_codes):
+    """True only when RR Services has set an access code for this PO and the customer typed the same one.
+    No code on file for a PO means it stays locked."""
+    import hmac
+    want = str((secret_codes or {}).get(po_no, "")).strip()
+    return bool(want) and hmac.compare_digest(str(given or "").strip().encode(), want.encode())

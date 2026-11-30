@@ -244,5 +244,164 @@
     "unverified": true
    }
   ]
+ },
+ "80112943": {
+  "as_of": "23 Nov 2026",
+  "valid_to": "",
+  "source": "HR balance file",
+  "lines": [
+   {
+    "line": 10,
+    "code": "BFT-5",
+    "price": 5.0,
+    "qty": 600.0,
+    "left": 14.0
+   },
+   {
+    "line": 20,
+    "code": "BFT-4",
+    "price": 4.0,
+    "qty": 600.0,
+    "left": 262.0
+   },
+   {
+    "line": 30,
+    "code": "BFT-2",
+    "price": 2.0,
+    "qty": 600.0,
+    "left": 172.0
+   },
+   {
+    "line": 40,
+    "code": "DESS-1.5",
+    "price": 1.5,
+    "qty": 600.0,
+    "left": 556.0
+   },
+   {
+    "line": 50,
+    "code": "NA-10",
+    "price": 10.0,
+    "qty": 300.0,
+    "left": 52.0
+   },
+   {
+    "line": 60,
+    "code": "LM-9",
+    "price": 9.0,
+    "qty": 600.0,
+    "left": 334.0
+   },
+   {
+    "line": 70,
+    "code": "WM-14",
+    "price": 14.0,
+    "qty": 300.0,
+    "left": 11.0
+   },
+   {
+    "line": 80,
+    "code": "WM-19",
+    "price": 19.0,
+    "qty": 600.0,
+    "left": 154.0
+   },
+   {
+    "line": 90,
+    "code": "DESS-08",
+    "price": 0.8,
+    "qty": 3600.0,
+    "left": 632.0
+   },
+   {
+    "line": 100,
+    "code": "DESS-1.5 (1 type)",
+    "price": 1.5,
+    "qty": 1800.0,
+    "left": 1350.0
+   },
+   {
+    "line": 110,
+    "code": "BEV-1.5 (Teh/Kopi O)",
+    "price": 1.5,
+    "qty": 4200.0,
+    "left": 2890.0,
+    "dishes": [
+     "Teh/Kopi O"
+    ]
+   },
+   {
+    "line": 120,
+    "code": "BEV-1.5 (Cordial)",
+    "price": 1.5,
+    "qty": 1800.0,
+    "left": 1300.0,
+    "dishes": [
+     "Cordial"
+    ]
+   },
+   {
+    "line": 130,
+    "code": "BEF-1.5 (Minuman Kotak)",
+    "price": 1.5,
+    "qty": 3600.0,
+    "left": 3600.0,
+    "dishes": [
+     "Minuman Kotak"
+    ]
+   },
+   {
+    "line": 140,
+    "code": "BEV-1.5 (DESA Mineral Water)",
+    "price": 1.5,
+    "qty": 720.0,
+    "left": 376.0,
+    "dishes": [
+     "DESA Mineral Water"
+    ]
+   },
+   {
+    "line": 150,
+    "code": "ADD-1.5",
+    "price": 1.5,
+    "qty": 1500.0,
+    "left": 386.0
+   },
+   {
+    "line": 160,
+    "code": "BEV-2.5",
+    "price": 2.5,
+    "qty": 1500.0,
+    "left": 1400.0
+   },
+   {
+    "line": 170,
+    "code": "BEV-2",
+    "price": 2.0,
+    "qty": 1500.0,
+    "left": 603.0
+   },
+   {
+    "line": 180,
+    "code": "FR-3",
+    "price": 3.0,
+    "qty": 1500.0,
+    "left": 842.0
+   },
+   {
+    "line": 190,
+    "code": "FR-4",
+    "price": 4.0,
+    "qty": 1500.0,
+    "left": 1392.0
+   },
+   {
+    "line": 200,
+    "code": "FR-5",
+    "price": 5.0,
+    "qty": 1500.0,
+    "left": 1490.0
+   }
+  ]
  }
 }
